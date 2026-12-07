@@ -1,0 +1,1263 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตัววางแผนผ่อนบัตรเครดิต & สินเชื่อ (Offline 100%)</title>
+  <!-- โหลด Tailwind CSS สำหรับตกแต่ง UI ให้ทันสมัยและรองรับทุกขนาดหน้าจอ -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* ตั้งค่าฟอนต์ภาษาไทยที่อ่านง่ายและทำงานได้แม้อยู่ในโหมดออฟไลน์ */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Prompt", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    /* แอนิเมชันสำหรับแถบแจ้งเตือน Toast */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+
+    /* ปรับแต่ง Scrollbar ของรายการงวดแบบกำหนดเองให้ดูสะอาดตา */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-14">
+
+  <!-- แถบส่วนหัว (Header) พร้อมปุ่มเครื่องมือจัดการไฟล์และบันทึกรูปภาพ -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            💳 ตัววางแผนผ่อนบัตรเครดิต & สินเชื่อ
+          </h1>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            ออฟไลน์ 100% (บันทึกในเครื่อง)
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          รองรับทั้งยอดผ่อนเท่ากันทุกเดือนและยอดไม่เท่ากันแต่ละงวด พร้อมระบบสำรองไฟล์และบันทึกรูปสรุปรายปี
+        </p>
+      </div>
+
+      <!-- ปุ่มเครื่องมือจัดการไฟล์และรูปภาพ -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="exportSummaryPNG()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.98] transition shadow-xs">
+          📸 บันทึกรูปสรุป (PNG)
+        </button>
+        <button type="button" onclick="exportDataJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition">
+          💾 บันทึกไฟล์ข้อมูล (.json)
+        </button>
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition cursor-pointer">
+          📂 โหลดไฟล์ข้อมูล
+          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importDataJSON(event)" />
+        </label>
+        <button type="button" onclick="openResetModal()" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" title="รีเซ็ตข้อมูลตัวอย่าง">
+          🔄 รีเซ็ต
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pt-6 space-y-6">
+
+    <!-- การ์ดสรุปภาพรวม 3 ช่องด้านบน -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- การ์ด 1: ยอดต้องจ่ายเดือนนี้ -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-sm font-medium text-slate-500">ยอดต้องจ่ายเดือนนี้ (<span id="currentMonthLabel">-</span>)</p>
+            <p id="thisMonthTotal" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5">฿0</p>
+          </div>
+          <span class="p-2.5 rounded-xl bg-blue-50 text-blue-600 text-lg">📅</span>
+        </div>
+        <p id="thisMonthCount" class="text-xs sm:text-sm font-medium text-blue-600 mt-3">0 รายการที่ต้องจ่าย</p>
+      </div>
+
+      <!-- การ์ด 2: สรุปยอดจ่ายทั้งปีที่เลือก -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-sm font-medium text-slate-500">สรุปยอดจ่ายทั้งปี (<span id="selectedYearStatLabel">-</span>)</p>
+            <p id="yearTotal" class="text-2xl sm:text-3xl font-bold text-indigo-600 mt-1.5">฿0</p>
+          </div>
+          <span class="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 text-lg">📊</span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-3">เฉลี่ยเดือนละ <span id="yearAvg" class="font-semibold text-slate-700">฿0</span></p>
+      </div>
+
+      <!-- การ์ด 3: ภาระหนี้คงเหลือทั้งหมด -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-sm font-medium text-slate-500">ภาระหนี้คงเหลือทั้งหมด (ตั้งแต่นี้ไป)</p>
+            <p id="remainingTotal" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5">฿0</p>
+          </div>
+          <span class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 text-lg">🏁</span>
+        </div>
+        <p id="lastDebtEnd" class="text-xs sm:text-sm font-medium text-emerald-600 mt-3">หมดภาระทั้งหมด: -</p>
+      </div>
+    </section>
+
+    <!-- พื้นที่ทำงานหลักแบ่ง 2 คอลัมน์บนหน้าจอใหญ่ -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ฝั่งซ้าย: ฟอร์มเพิ่มและแก้ไขรายการ (4 คอลัมน์) -->
+      <div class="lg:col-span-4 space-y-4">
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+            <h2 id="formTitle" class="text-lg font-bold text-slate-800">➕ เพิ่มรายการผ่อนชำระ</h2>
+            <button type="button" id="cancelEditBtn" onclick="cancelEdit()" class="hidden text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition">
+              ยกเลิกแก้ไข
+            </button>
+          </div>
+
+          <form id="debtForm" class="space-y-4">
+            <input type="hidden" id="editId" value="" />
+
+            <div>
+              <label for="name" class="block text-sm font-medium text-slate-700 mb-1">ชื่อรายการ</label>
+              <input type="text" id="name" placeholder="เช่น ผ่อน iPhone, สินเชื่อบ้าน" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" />
+            </div>
+
+            <div>
+              <label for="type" class="block text-sm font-medium text-slate-700 mb-1">ประเภท</label>
+              <select id="type"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                <option value="cc">💳 บัตรเครดิต (ผ่อนสินค้า/บริการ)</option>
+                <option value="loan">🏦 สินเชื่อส่วนบุคคล / รถ / บ้าน</option>
+              </select>
+            </div>
+
+            <!-- ตัวเลือกสลับโหมดการจ่าย: เท่ากันทุกเดือน (Fixed) vs ไม่เท่ากันแต่ละเดือน (Custom) -->
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1.5">รูปแบบการจ่ายแต่ละเดือน</label>
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button type="button" id="tabFixed" onclick="setPaymentMode('fixed')"
+                  class="py-2 px-2.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition">
+                  จ่ายเท่ากันทุกเดือน
+                </button>
+                <button type="button" id="tabCustom" onclick="setPaymentMode('custom')"
+                  class="py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+                  ไม่เท่ากันแต่ละเดือน
+                </button>
+              </div>
+            </div>
+
+            <!-- เดือนเริ่มต้นและจำนวนงวด -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="startMonth" class="block text-sm font-medium text-slate-700 mb-1">เริ่มจ่ายงวดแรก</label>
+                <input type="month" id="startMonth" required onchange="onScheduleParamChange()"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" />
+              </div>
+              <div>
+                <label for="totalMonths" class="block text-sm font-medium text-slate-700 mb-1">จำนวนงวด (เดือน)</label>
+                <input type="number" id="totalMonths" min="1" max="120" value="10" required oninput="onScheduleParamChange()"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" />
+              </div>
+            </div>
+
+            <!-- ส่วนกรอกเงินโหมด Fixed (จ่ายเท่ากันทุกเดือน) -->
+            <div id="fixedSection">
+              <label for="monthlyAmount" class="block text-sm font-medium text-slate-700 mb-1">ยอดจ่ายต่อเดือน (บาท)</label>
+              <input type="number" id="monthlyAmount" min="0" step="any" placeholder="เช่น 3500" oninput="updateLivePreview()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" />
+            </div>
+
+            <!-- ส่วนกรอกเงินโหมด Custom (ยอดไม่เท่ากันแต่ละเดือน) -->
+            <div id="customSection" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-700">ระบุยอดจ่ายแต่ละงวด (บาท)</span>
+                <button type="button" onclick="fillRemainingCustom()"
+                  class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 active:scale-95 transition">
+                  คัดลอกงวดแรกใส่ทุกช่อง
+                </button>
+              </div>
+              <div id="customInputsContainer" class="max-h-60 overflow-y-auto custom-scrollbar space-y-2 pr-1"></div>
+            </div>
+
+            <!-- กล่องแสดงตัวอย่างคำนวณสด (Live Preview) -->
+            <div id="livePreviewBox" class="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-xs text-blue-950 space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-blue-800">📅 จ่ายงวดสุดท้าย (หมดภาระ):</span>
+                <strong id="previewEndMonth" class="text-blue-700 font-bold">-</strong>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="text-blue-800">💰 ยอดรวมตลอดสัญญา:</span>
+                <strong id="previewTotalContract" class="text-slate-900 font-bold">฿0</strong>
+              </div>
+            </div>
+
+            <button type="submit" id="submitBtn"
+              class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs active:scale-[0.99] transition">
+              บันทึกรายการ
+            </button>
+          </form>
+        </div>
+
+        <!-- คำแนะนำการใช้งานออฟไลน์ -->
+        <div class="bg-slate-100/80 rounded-2xl p-4 border border-slate-200/80 text-xs text-slate-600 space-y-1">
+          <p class="font-semibold text-slate-800">💡 ระบบจัดเก็บข้อมูลแบบออฟไลน์</p>
+          <p class="leading-relaxed">
+            ข้อมูลของคุณถูกบันทึกอัตโนมัติในเบราว์เซอร์นี้ สามารถกด <strong>"บันทึกไฟล์ข้อมูล (.json)"</strong> เพื่อสำรองข้อมูลหรือนำไปเปิดต่อบนอุปกรณ์อื่นได้ทันที
+          </p>
+        </div>
+      </div>
+
+      <!-- ฝั่งขวา: รายการหนี้ทั้งหมด และ ตารางสรุปรายปี (8 คอลัมน์) -->
+      <div class="lg:col-span-8 space-y-6">
+
+        <!-- รายการหนี้ที่กำลังผ่อนทั้งหมด -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+            <h2 class="text-lg font-bold text-slate-800">📋 รายการที่กำลังผ่อนอยู่ทั้งหมด</h2>
+            <span id="totalItemsBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 รายการ</span>
+          </div>
+          <div id="debtList" class="space-y-3"></div>
+        </div>
+
+        <!-- ตารางสรุปรายปี 12 เดือน -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-bold text-slate-800">📅 ตารางสรุปยอดจ่ายรายปี</h2>
+              <p class="text-xs text-slate-500 mt-0.5">แสดงรายการที่ต้องจ่ายในแต่ละเดือน (งวดที่จ่าย/งวดทั้งหมด และยอดเงิน)</p>
+            </div>
+            <div class="flex items-center gap-2 self-start sm:self-auto bg-slate-100 p-1 rounded-xl">
+              <button type="button" onclick="changeYear(-1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 shadow-xs hover:bg-slate-50 active:scale-95 transition">
+                ◀ ปีก่อน
+              </button>
+              <span id="displayYear" class="px-3 text-base font-bold text-slate-900 min-w-[64px] text-center">2026</span>
+              <button type="button" onclick="changeYear(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 shadow-xs hover:bg-slate-50 active:scale-95 transition">
+                ปีถัดไป ▶
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-y border-slate-200">
+                  <th class="py-3 px-3 font-semibold w-32">เดือน</th>
+                  <th class="py-3 px-3 font-semibold">รายการที่ต้องจ่าย (งวดที่ / ยอดเงิน)</th>
+                  <th class="py-3 px-3 font-semibold text-right w-32">รวมจ่าย (บาท)</th>
+                </tr>
+              </thead>
+              <tbody id="yearlyTableBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot>
+                <tr class="bg-slate-50/90 border-t-2 border-slate-200 font-bold text-slate-900">
+                  <td class="py-3 px-3" colspan="2">รวมยอดจ่ายตลอดทั้งปี <span id="tableFooterYear">2026</span></td>
+                  <td class="py-3 px-3 text-right text-indigo-600 text-base" id="tableFooterTotal">฿0</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal ยืนยันการลบหรือรีเซ็ตข้อมูล (แทนการใช้ confirm() ของเบราว์เซอร์) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+      <h3 id="modalTitle" class="text-lg font-bold text-slate-900">ยืนยันการทำรายการ</h3>
+      <p id="modalMessage" class="text-sm text-slate-600 mt-2">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+      <div class="flex justify-end gap-2.5 mt-6">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+          ยกเลิก
+        </button>
+        <button type="button" id="modalConfirmBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">
+          ยืนยัน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- กล่องแจ้งเตือนสถานะ (Toast Notification) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Canvas สำหรับสร้างรูปภาพสรุปรายงาน PNG ความละเอียดสูง -->
+  <canvas id="summaryCanvas" class="hidden"></canvas>
+
+  <script>
+    // =========================================================================
+    // 1. ค่าคงที่และข้อมูลตัวอย่างเริ่มต้น (Constants & Initial State)
+    // =========================================================================
+    const STORAGE_KEY = 'offline_debt_planner_v3';
+    const THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    const THAI_MONTHS_SHORT = [
+      'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+      'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+    ];
+
+    const now = new Date();
+    const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let selectedYear = now.getFullYear();
+    let paymentMode = 'fixed'; // 'fixed' หรือ 'custom'
+
+    // ข้อมูลตัวอย่างเริ่มต้นให้ทดลองกดเล่นได้ทันที
+    const defaultData = [
+      {
+        id: 101,
+        name: 'บัตร KBank (ผ่อนโน้ตบุ๊ก)',
+        type: 'cc',
+        mode: 'fixed',
+        monthlyAmount: 3290,
+        startMonth: '2026-08',
+        totalMonths: 10
+      },
+      {
+        id: 102,
+        name: 'สินเชื่อบ้าน (ดอกเบี้ยขั้นบันได)',
+        type: 'loan',
+        mode: 'custom',
+        startMonth: '2026-10',
+        totalMonths: 6,
+        customAmounts: [6500, 6500, 6500, 8900, 8900, 8900]
+      },
+      {
+        id: 103,
+        name: 'สินเชื่อรถยนต์',
+        type: 'loan',
+        mode: 'fixed',
+        monthlyAmount: 8900,
+        startMonth: '2025-01',
+        totalMonths: 48
+      }
+    ];
+
+    let debts = loadInitialData();
+
+    function loadInitialData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        console.error('อ่านข้อมูลจาก localStorage ไม่สำเร็จ:', e);
+      }
+      return JSON.parse(JSON.stringify(defaultData));
+    }
+
+    function saveDebts(toastMsg = 'บันทึกข้อมูลลงเครื่องเรียบร้อยแล้ว') {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(debts));
+        render();
+        if (toastMsg) showToast(toastMsg, 'success');
+      } catch (e) {
+        showToast('ไม่สามารถบันทึกข้อมูลลงเบราว์เซอร์ได้', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. ฟังก์ชันช่วยเหลือด้านวันที่ ตัวเลข และการแจ้งเตือน (Helpers)
+    // =========================================================================
+    function ymToIndex(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      return y * 12 + (m - 1);
+    }
+
+    function indexToThaiMY(idx, shortMonth = false) {
+      const y = Math.floor(idx / 12);
+      const m = idx % 12;
+      const monthName = shortMonth ? THAI_MONTHS_SHORT[m] : THAI_MONTHS[m];
+      return `${monthName} ${y}`;
+    }
+
+    function formatMoney(num) {
+      return '฿' + Number(num || 0).toLocaleString('th-TH', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bgClass = type === 'success' ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white';
+      const icon = type === 'success' ? '✅' : '⚠️';
+
+      toast.className = `toast-enter flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${bgClass}`;
+      toast.innerHTML = `<span>${icon}</span><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    // ดึงยอดจ่ายของรายการ item ณ งวดที่ installmentIdx (0 ถึง totalMonths - 1)
+    function getAmountForInstallment(item, installmentIdx) {
+      if (installmentIdx < 0 || installmentIdx >= item.totalMonths) return 0;
+      if (item.mode === 'custom' && Array.isArray(item.customAmounts)) {
+        return Number(item.customAmounts[installmentIdx] || 0);
+      }
+      return Number(item.monthlyAmount || 0);
+    }
+
+    // คำนวณยอดรวมตลอดสัญญาของรายการ
+    function getTotalItemAmount(item) {
+      let sum = 0;
+      for (let i = 0; i < item.totalMonths; i++) {
+        sum += getAmountForInstallment(item, i);
+      }
+      return sum;
+    }
+
+    // =========================================================================
+    // 3. การจัดการฟอร์ม โหมดจ่ายเงิน และ Live Preview
+    // =========================================================================
+    const formEl = document.getElementById('debtForm');
+    const startMonthInput = document.getElementById('startMonth');
+    const totalMonthsInput = document.getElementById('totalMonths');
+    const monthlyAmountInput = document.getElementById('monthlyAmount');
+
+    startMonthInput.value = currentYM;
+
+    function setPaymentMode(mode) {
+      paymentMode = mode;
+      const tabFixed = document.getElementById('tabFixed');
+      const tabCustom = document.getElementById('tabCustom');
+      const fixedSection = document.getElementById('fixedSection');
+      const customSection = document.getElementById('customSection');
+
+      if (mode === 'fixed') {
+        tabFixed.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition';
+        tabCustom.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+        fixedSection.classList.remove('hidden');
+        customSection.classList.add('hidden');
+        monthlyAmountInput.required = true;
+      } else {
+        tabCustom.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold bg-white text-purple-700 shadow-xs transition';
+        tabFixed.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+        fixedSection.classList.add('hidden');
+        customSection.classList.remove('hidden');
+        monthlyAmountInput.required = false;
+        buildCustomInputs();
+      }
+      updateLivePreview();
+    }
+
+    function onScheduleParamChange() {
+      if (paymentMode === 'custom') {
+        buildCustomInputs();
+      }
+      updateLivePreview();
+    }
+
+    function buildCustomInputs(existingValues = null) {
+      const container = document.getElementById('customInputsContainer');
+      const startVal = startMonthInput.value || currentYM;
+      const months = Math.min(120, Math.max(1, parseInt(totalMonthsInput.value || 1, 10)));
+      const startIdx = ymToIndex(startVal);
+
+      // เก็บค่าเดิมที่ผู้ใช้กรอกค้างไว้ก่อนสร้างใหม่
+      const currentInputs = Array.from(container.querySelectorAll('input')).map(inp => inp.value);
+
+      container.innerHTML = '';
+      for (let i = 0; i < months; i++) {
+        const val = existingValues && existingValues[i] !== undefined
+          ? existingValues[i]
+          : (currentInputs[i] !== undefined ? currentInputs[i] : '');
+
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-center bg-white px-2.5 py-1.5 rounded-lg border border-slate-200';
+        row.innerHTML = `
+          <span class="col-span-7 text-xs font-medium text-slate-700 truncate">
+            งวด ${i + 1} (${indexToThaiMY(startIdx + i, true)})
+          </span>
+          <input type="number" min="0" step="any" placeholder="0" value="${val}" oninput="updateLivePreview()" required
+            class="col-span-5 px-2 py-1 rounded-md border border-slate-300 text-xs text-right font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-purple-500" />
+        `;
+        container.appendChild(row);
+      }
+    }
+
+    function fillRemainingCustom() {
+      const inputs = document.querySelectorAll('#customInputsContainer input');
+      if (inputs.length === 0) return;
+      const firstVal = inputs[0].value;
+      if (firstVal === '') {
+        showToast('กรุณากรอกยอดเงินในงวดที่ 1 ก่อน', 'error');
+        return;
+      }
+      inputs.forEach((inp, idx) => {
+        if (idx > 0) inp.value = firstVal;
+      });
+      updateLivePreview();
+      showToast('คัดลอกยอดงวดแรกใส่ทุกงวดเรียบร้อยแล้ว', 'success');
+    }
+
+    function updateLivePreview() {
+      const startVal = startMonthInput.value;
+      const months = parseInt(totalMonthsInput.value, 10);
+      const endLabel = document.getElementById('previewEndMonth');
+      const totalLabel = document.getElementById('previewTotalContract');
+
+      if (!startVal || !months || months < 1) {
+        endLabel.textContent = '-';
+        totalLabel.textContent = '฿0';
+        return;
+      }
+
+      const startIdx = ymToIndex(startVal);
+      const endIdx = startIdx + months - 1;
+      let total = 0;
+
+      if (paymentMode === 'fixed') {
+        const amt = parseFloat(monthlyAmountInput.value) || 0;
+        total = amt * months;
+      } else {
+        const inputs = document.querySelectorAll('#customInputsContainer input');
+        inputs.forEach(inp => {
+          total += parseFloat(inp.value) || 0;
+        });
+      }
+
+      endLabel.textContent = indexToThaiMY(endIdx);
+      totalLabel.textContent = formatMoney(total);
+    }
+
+    formEl.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const startMonth = startMonthInput.value;
+      const totalMonths = parseInt(totalMonthsInput.value, 10);
+
+      const payload = {
+        id: editId ? Number(editId) : Date.now(),
+        name: document.getElementById('name').value.trim(),
+        type: document.getElementById('type').value,
+        mode: paymentMode,
+        startMonth,
+        totalMonths
+      };
+
+      if (paymentMode === 'fixed') {
+        payload.monthlyAmount = parseFloat(monthlyAmountInput.value) || 0;
+      } else {
+        const inputs = Array.from(document.querySelectorAll('#customInputsContainer input'));
+        payload.customAmounts = inputs.map(inp => parseFloat(inp.value) || 0);
+      }
+
+      if (editId) {
+        debts = debts.map(d => d.id === Number(editId) ? payload : d);
+        cancelEdit();
+        saveDebts('อัปเดตรายการเรียบร้อยแล้ว');
+      } else {
+        debts.push(payload);
+        formEl.reset();
+        startMonthInput.value = currentYM;
+        totalMonthsInput.value = 10;
+        setPaymentMode('fixed');
+        saveDebts('เพิ่มรายการผ่อนชำระเรียบร้อยแล้ว');
+      }
+    });
+
+    function startEdit(id) {
+      const item = debts.find(d => d.id === id);
+      if (!item) return;
+
+      document.getElementById('editId').value = item.id;
+      document.getElementById('name').value = item.name;
+      document.getElementById('type').value = item.type;
+      startMonthInput.value = item.startMonth;
+      totalMonthsInput.value = item.totalMonths;
+
+      const mode = item.mode || 'fixed';
+      setPaymentMode(mode);
+
+      if (mode === 'fixed') {
+        monthlyAmountInput.value = item.monthlyAmount;
+      } else {
+        buildCustomInputs(item.customAmounts || []);
+      }
+
+      document.getElementById('formTitle').textContent = '✏️ แก้ไขรายการผ่อนชำระ';
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.textContent = 'บันทึกการแก้ไข';
+      submitBtn.classList.replace('bg-blue-600', 'bg-amber-600');
+      submitBtn.classList.replace('hover:bg-blue-700', 'hover:bg-amber-700');
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+      updateLivePreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      document.getElementById('editId').value = '';
+      formEl.reset();
+      startMonthInput.value = currentYM;
+      totalMonthsInput.value = 10;
+
+      document.getElementById('formTitle').textContent = '➕ เพิ่มรายการผ่อนชำระ';
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.textContent = 'บันทึกรายการ';
+      submitBtn.classList.replace('bg-amber-600', 'bg-blue-600');
+      submitBtn.classList.replace('hover:bg-amber-700', 'hover:bg-blue-700');
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      setPaymentMode('fixed');
+    }
+
+    // =========================================================================
+    // 4. การจัดการ Modal ยืนยัน (ลบ / รีเซ็ต)
+    // =========================================================================
+    let pendingModalAction = null;
+
+    function openModal(title, message, confirmBtnText, onConfirm) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalMessage').textContent = message;
+      document.getElementById('modalConfirmBtn').textContent = confirmBtnText;
+      pendingModalAction = onConfirm;
+
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingModalAction = null;
+    }
+
+    document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+      if (typeof pendingModalAction === 'function') pendingModalAction();
+      closeModal();
+    });
+
+    function confirmDeleteDebt(id, name) {
+      openModal(
+        'ยืนยันการลบรายการ',
+        `คุณต้องการลบรายการ "${name}" ออกจากแผนการผ่อนใช่หรือไม่?`,
+        'ลบรายการ',
+        () => {
+          debts = debts.filter(d => d.id !== id);
+          if (Number(document.getElementById('editId').value) === id) cancelEdit();
+          saveDebts('ลบรายการเรียบร้อยแล้ว');
+        }
+      );
+    }
+
+    function openResetModal() {
+      openModal(
+        'รีเซ็ตข้อมูลตัวอย่าง',
+        'ข้อมูลปัจจุบันทั้งหมดจะถูกแทนที่ด้วยข้อมูลตัวอย่างเริ่มต้น ต้องการดำเนินการต่อหรือไม่?',
+        'รีเซ็ตข้อมูล',
+        () => {
+          debts = JSON.parse(JSON.stringify(defaultData));
+          cancelEdit();
+          saveDebts('โหลดข้อมูลตัวอย่างเรียบร้อยแล้ว');
+        }
+      );
+    }
+
+    function changeYear(delta) {
+      selectedYear += delta;
+      render();
+    }
+
+    // =========================================================================
+    // 5. บันทึกไฟล์ข้อมูล (.json) และ โหลดไฟล์ข้อมูล (.json)
+    // =========================================================================
+    function exportDataJSON() {
+      try {
+        const exportPayload = {
+          appName: 'Offline Debt Planner',
+          version: 3,
+          exportedAt: new Date().toISOString(),
+          debts: debts
+        };
+        const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `debt-planner-backup-${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('ดาวน์โหลดไฟล์ข้อมูล (.json) สำเร็จ!', 'success');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาดในการสร้างไฟล์สำรองข้อมูล', 'error');
+      }
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedList = Array.isArray(parsed) ? parsed : parsed.debts;
+
+          if (!Array.isArray(importedList)) {
+            throw new Error('รูปแบบไฟล์ไม่ถูกต้อง');
+          }
+
+          const validItems = importedList
+            .filter(item => item && typeof item.name === 'string' && typeof item.startMonth === 'string' && typeof item.totalMonths === 'number')
+            .map((item, idx) => ({
+              id: item.id || Date.now() + idx,
+              name: item.name,
+              type: item.type === 'loan' ? 'loan' : 'cc',
+              mode: item.mode === 'custom' ? 'custom' : 'fixed',
+              monthlyAmount: Number(item.monthlyAmount || 0),
+              customAmounts: Array.isArray(item.customAmounts) ? item.customAmounts.map(Number) : [],
+              startMonth: item.startMonth,
+              totalMonths: item.totalMonths
+            }));
+
+          debts = validItems;
+          cancelEdit();
+          saveDebts(`นำเข้าข้อมูลสำเร็จ (${validItems.length} รายการ)`);
+        } catch (err) {
+          showToast('ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์ .json ที่บันทึกจากแอปนี้', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 6. คำนวณข้อมูลสรุปและแสดงผล UI หลัก (Metrics & Render)
+    // =========================================================================
+    function calculateSummaryMetrics() {
+      const currentIdx = ymToIndex(currentYM);
+      let maxEndIdx = 0;
+      let remainingTotal = 0;
+      let thisMonthSum = 0;
+      let thisMonthItems = 0;
+      let yearSum = 0;
+
+      debts.forEach(item => {
+        const startIdx = ymToIndex(item.startMonth);
+        const endIdx = startIdx + item.totalMonths - 1;
+        if (endIdx > maxEndIdx) maxEndIdx = endIdx;
+
+        // คำนวณยอดคงเหลือตั้งแต่งวดปัจจุบันเป็นต้นไป
+        for (let i = 0; i < item.totalMonths; i++) {
+          const mIdx = startIdx + i;
+          if (mIdx >= currentIdx) {
+            remainingTotal += getAmountForInstallment(item, i);
+          }
+        }
+
+        // ยอดจ่ายเดือนปัจจุบัน
+        if (currentIdx >= startIdx && currentIdx <= endIdx) {
+          thisMonthSum += getAmountForInstallment(item, currentIdx - startIdx);
+          thisMonthItems++;
+        }
+      });
+
+      // รายละเอียดรายเดือนของ selectedYear
+      const monthlyBreakdown = [];
+      for (let m = 0; m < 12; m++) {
+        const targetIdx = selectedYear * 12 + m;
+        let monthSum = 0;
+        const activeItems = [];
+
+        debts.forEach(item => {
+          const s = ymToIndex(item.startMonth);
+          const e = s + item.totalMonths - 1;
+          if (targetIdx >= s && targetIdx <= e) {
+            const instIdx = targetIdx - s;
+            const amt = getAmountForInstallment(item, instIdx);
+            monthSum += amt;
+            activeItems.push({
+              name: item.name,
+              type: item.type,
+              mode: item.mode || 'fixed',
+              installmentNo: instIdx + 1,
+              totalMonths: item.totalMonths,
+              amount: amt
+            });
+          }
+        });
+
+        yearSum += monthSum;
+        monthlyBreakdown.push({
+          monthIndex: m,
+          monthName: THAI_MONTHS[m],
+          monthShort: THAI_MONTHS_SHORT[m],
+          targetIdx,
+          isCurrentMonth: targetIdx === currentIdx,
+          monthSum,
+          activeItems
+        });
+      }
+
+      return {
+        currentIdx,
+        maxEndIdx,
+        remainingTotal,
+        thisMonthSum,
+        thisMonthItems,
+        yearSum,
+        yearAvg: Math.round(yearSum / 12),
+        monthlyBreakdown
+      };
+    }
+
+    function render() {
+      const metrics = calculateSummaryMetrics();
+
+      // อัปเดตการ์ดสรุป 3 ช่องด้านบน
+      document.getElementById('currentMonthLabel').textContent = indexToThaiMY(metrics.currentIdx);
+      document.getElementById('thisMonthTotal').textContent = formatMoney(metrics.thisMonthSum);
+      document.getElementById('thisMonthCount').textContent = `${metrics.thisMonthItems} รายการที่ต้องจ่าย`;
+
+      document.getElementById('selectedYearStatLabel').textContent = selectedYear;
+      document.getElementById('yearTotal').textContent = formatMoney(metrics.yearSum);
+      document.getElementById('yearAvg').textContent = formatMoney(metrics.yearAvg);
+
+      document.getElementById('remainingTotal').textContent = formatMoney(metrics.remainingTotal);
+      document.getElementById('lastDebtEnd').textContent = metrics.maxEndIdx >= metrics.currentIdx
+        ? `หมดภาระทั้งหมด: ${indexToThaiMY(metrics.maxEndIdx)}`
+        : 'ไม่มีภาระหนี้คงค้าง';
+
+      document.getElementById('displayYear').textContent = selectedYear;
+      document.getElementById('tableFooterYear').textContent = selectedYear;
+      document.getElementById('tableFooterTotal').textContent = formatMoney(metrics.yearSum);
+      document.getElementById('totalItemsBadge').textContent = `${debts.length} รายการ`;
+
+      // แสดงรายการหนี้ทั้งหมด
+      const listEl = document.getElementById('debtList');
+      listEl.innerHTML = '';
+
+      if (debts.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-xl border-2 border-dashed border-slate-200 text-slate-400">
+            <p class="text-sm font-medium">ยังไม่มีรายการผ่อนชำระ</p>
+            <p class="text-xs mt-1">เพิ่มรายการบัตรเครดิตหรือสินเชื่อทางด้านซ้ายได้เลย</p>
+          </div>
+        `;
+      } else {
+        debts.forEach(item => {
+          const startIdx = ymToIndex(item.startMonth);
+          const endIdx = startIdx + item.totalMonths - 1;
+          const isCustom = item.mode === 'custom';
+
+          let remainAmount = 0;
+          let remainMonths = 0;
+          let paidMonths = 0;
+
+          for (let i = 0; i < item.totalMonths; i++) {
+            const mIdx = startIdx + i;
+            if (mIdx < metrics.currentIdx) {
+              paidMonths++;
+            } else {
+              remainMonths++;
+              remainAmount += getAmountForInstallment(item, i);
+            }
+          }
+
+          const isFinished = metrics.currentIdx > endIdx;
+          const progressPercent = Math.min(100, Math.round((paidMonths / item.totalMonths) * 100));
+
+          // ข้อความแสดงราคาด้านขวาของการ์ด
+          let priceHTML = '';
+          if (!isCustom) {
+            priceHTML = `<span class="text-lg font-bold text-blue-600">${formatMoney(item.monthlyAmount)}</span><span class="text-xs text-slate-400">/เดือน</span>`;
+          } else {
+            const curInstIdx = metrics.currentIdx - startIdx;
+            if (curInstIdx >= 0 && curInstIdx < item.totalMonths) {
+              priceHTML = `<span class="text-lg font-bold text-purple-700">${formatMoney(getAmountForInstallment(item, curInstIdx))}</span><span class="text-xs text-slate-400"> (งวดนี้)</span>`;
+            } else {
+              const vals = item.customAmounts || [0];
+              const minVal = Math.min(...vals);
+              const maxVal = Math.max(...vals);
+              priceHTML = `<span class="text-base font-bold text-purple-700">${minVal === maxVal ? formatMoney(minVal) : `${formatMoney(minVal)} - ${formatMoney(maxVal)}`}</span>`;
+            }
+          }
+
+          const badgeClass = item.type === 'cc'
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-100'
+            : 'bg-amber-50 text-amber-800 border-amber-100';
+          const badgeLabel = item.type === 'cc' ? '💳 บัตรเครดิต' : '🏦 สินเชื่อ';
+
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-xl border border-slate-200 hover:border-slate-300 bg-white transition flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+
+          card.innerHTML = `
+            <div class="space-y-1.5 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-bold text-slate-900 text-base">${escapeHTML(item.name)}</h3>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-md border ${badgeClass}">${badgeLabel}</span>
+                ${isCustom ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-100">ยอดไม่เท่ากัน</span>' : ''}
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600">
+                เริ่ม: <span class="font-medium">${indexToThaiMY(startIdx)}</span> •
+                <span class="text-blue-700 font-semibold">หมดงวด: ${indexToThaiMY(endIdx)}</span>
+                <span class="text-slate-400">(${item.totalMonths} งวด • รวม ${formatMoney(getTotalItemAmount(item))})</span>
+              </p>
+              <div class="flex items-center gap-3 pt-1">
+                <div class="flex-1 max-w-[180px] h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${isFinished ? 'bg-emerald-500' : (isCustom ? 'bg-purple-600' : 'bg-blue-600')} rounded-full" style="width: ${progressPercent}%"></div>
+                </div>
+                <span class="text-xs font-medium ${isFinished ? 'text-emerald-600' : 'text-slate-500'}">
+                  ${isFinished
+                    ? '✅ จ่ายครบแล้ว'
+                    : `เหลืออีก ${remainMonths} งวด (${formatMoney(remainAmount)})`}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100 gap-2">
+              <div class="text-left sm:text-right">${priceHTML}</div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="startEdit(${item.id})" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                  ✏️ แก้ไข
+                </button>
+                <button type="button" onclick="confirmDeleteDebt(${item.id}, '${escapeHTML(item.name).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
+                  🗑️ ลบ
+                </button>
+              </div>
+            </div>
+          `;
+          listEl.appendChild(card);
+        });
+      }
+
+      // แสดงตารางรายปี 12 เดือน
+      const tbody = document.getElementById('yearlyTableBody');
+      tbody.innerHTML = '';
+
+      metrics.monthlyBreakdown.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = row.isCurrentMonth
+          ? 'bg-blue-50/80 font-semibold text-slate-900'
+          : 'hover:bg-slate-50/70 transition';
+
+        const pillsHTML = row.activeItems.length > 0
+          ? row.activeItems.map(a => {
+              let pillColor = 'bg-indigo-50 text-indigo-700 border-indigo-100';
+              if (a.type === 'loan') pillColor = 'bg-amber-50 text-amber-800 border-amber-100';
+              if (a.mode === 'custom') pillColor = 'bg-purple-50 text-purple-800 border-purple-100';
+              return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border ${pillColor}">${escapeHTML(a.name)} (${a.installmentNo}/${a.totalMonths}) <strong>${formatMoney(a.amount)}</strong></span>`;
+            }).join(' ')
+          : '<span class="text-xs text-slate-300">- ไม่มีรายการ -</span>';
+
+        tr.innerHTML = `
+          <td class="py-3 px-3 whitespace-nowrap">
+            ${row.monthName}
+            ${row.isCurrentMonth ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-blue-600 text-white font-semibold">เดือนนี้</span>' : ''}
+          </td>
+          <td class="py-3 px-3">
+            <div class="flex flex-wrap gap-1.5">${pillsHTML}</div>
+          </td>
+          <td class="py-3 px-3 text-right font-bold ${row.monthSum > 0 ? 'text-slate-900' : 'text-slate-300'}">
+            ${row.monthSum > 0 ? formatMoney(row.monthSum) : '-'}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // =========================================================================
+    // 7. สร้างรูปภาพสรุปรายงาน (PNG) ความละเอียดสูงด้วย Canvas API
+    // =========================================================================
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function truncateCanvasText(ctx, text, maxWidth) {
+      if (ctx.measureText(text).width <= maxWidth) return text;
+      let trimmed = text;
+      while (trimmed.length > 0 && ctx.measureText(trimmed + '...').width > maxWidth) {
+        trimmed = trimmed.slice(0, -1);
+      }
+      return trimmed + '...';
+    }
+
+    function exportSummaryPNG() {
+      try {
+        const metrics = calculateSummaryMetrics();
+        const canvas = document.getElementById('summaryCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const width = 1080;
+        const padding = 48;
+        const contentW = width - padding * 2;
+        const debtRowsCount = Math.max(1, debts.length);
+        const height = 840 + (debtRowsCount * 56) + 90;
+
+        const scale = 2; // ความคมชัดระดับ Retina
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        ctx.scale(scale, scale);
+
+        const fontSans = '-apple-system, BlinkMacSystemFont, "Sarabun", "Prompt", "Segoe UI", Roboto, sans-serif';
+
+        // 1. พื้นหลังหลัก
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, width, height);
+
+        // 2. แถบ Header ด้านบน
+        const headerGrad = ctx.createLinearGradient(0, 0, width, 160);
+        headerGrad.addColorStop(0, '#1e3a8a');
+        headerGrad.addColorStop(1, '#3730a3');
+        ctx.fillStyle = headerGrad;
+        ctx.fillRect(0, 0, width, 155);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold 32px ${fontSans}`;
+        ctx.fillText(`สรุปแผนผ่อนบัตรเครดิต & สินเชื่อ ประจำปี ${selectedYear}`, padding, 66);
+
+        ctx.fillStyle = '#c7d2fe';
+        ctx.font = `18px ${fontSans}`;
+        const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+        ctx.fillText(`ข้อมูล ณ วันที่ ${dateStr}  •  บันทึกจากตัววางแผนผ่อนชำระ (Offline)`, padding, 104);
+
+        // ป้ายปีมุมขวาบน
+        drawRoundRect(ctx, width - padding - 135, 45, 135, 52, 14);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold 24px ${fontSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`ปี ${selectedYear}`, width - padding - 67.5, 79);
+        ctx.textAlign = 'left';
+
+        // 3. การ์ดสรุป 3 ช่อง
+        const cardY = 185;
+        const cardH = 128;
+        const gap = 20;
+        const cardW = (contentW - gap * 2) / 3;
+
+        const kpis = [
+          {
+            title: `ยอดต้องจ่ายเดือนนี้ (${indexToThaiMY(metrics.currentIdx, true)})`,
+            value: formatMoney(metrics.thisMonthSum),
+            sub: `${metrics.thisMonthItems} รายการที่ต้องจ่าย`,
+            accent: '#2563eb'
+          },
+          {
+            title: `รวมยอดจ่ายทั้งปี ${selectedYear}`,
+            value: formatMoney(metrics.yearSum),
+            sub: `เฉลี่ยเดือนละ ${formatMoney(metrics.yearAvg)}`,
+            accent: '#4f46e5'
+          },
+          {
+            title: 'ภาระหนี้คงเหลือทั้งหมด',
+            value: formatMoney(metrics.remainingTotal),
+            sub: metrics.maxEndIdx >= metrics.currentIdx ? `หมดภาระ: ${indexToThaiMY(metrics.maxEndIdx)}` : 'ไม่มีหนี้คงค้าง',
+            accent: '#059669'
+          }
+        ];
+
+        kpis.forEach((kpi, idx) => {
+          const cx = padding + idx * (cardW + gap);
+          drawRoundRect(ctx, cx, cardY, cardW, cardH, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.stroke();
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = `600 16px ${fontSans}`;
+          ctx.fillText(kpi.title, cx + 20, cardY + 34);
+
+          ctx.fillStyle = kpi.accent;
+          ctx.font = `bold 30px ${fontSans}`;
+          ctx.fillText(kpi.value, cx + 20, cardY + 76);
+
+          ctx.fillStyle = '#475569';
+          ctx.font = `15px ${fontSans}`;
+          ctx.fillText(kpi.sub, cx + 20, cardY + 106);
+        });
+
+        // 4. ตารางสรุปยอดจ่าย 12 เดือน (2 คอลัมน์)
+        const monthlySectionY = 340;
+        const monthlyBoxH = 445;
+        drawRoundRect(ctx, padding, monthlySectionY, contentW, monthlyBoxH, 18);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `bold 21px ${fontSans}`;
+        ctx.fillText(`ตารางสรุปยอดจ่ายรายเดือน ประจำปี ${selectedYear}`, padding + 24, monthlySectionY + 40);
+
+        const colW = (contentW - 72) / 2;
+        metrics.monthlyBreakdown.forEach((mRow, idx) => {
+          const isRightCol = idx >= 6;
+          const rowInCol = idx % 6;
+          const rx = padding + 24 + (isRightCol ? colW + 24 : 0);
+          const ry = monthlySectionY + 62 + rowInCol * 58;
+
+          drawRoundRect(ctx, rx, ry, colW, 48, 10);
+          ctx.fillStyle = mRow.isCurrentMonth ? '#eff6ff' : '#f8fafc';
+          ctx.fill();
+          if (mRow.isCurrentMonth) {
+            ctx.strokeStyle = '#93c5fd';
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = mRow.isCurrentMonth ? '#1d4ed8' : '#1e293b';
+          ctx.font = `bold 17px ${fontSans}`;
+          ctx.fillText(mRow.monthName, rx + 16, ry + 30);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = `14px ${fontSans}`;
+          const countLabel = mRow.activeItems.length > 0 ? `(${mRow.activeItems.length} รายการ)` : 'ไม่มีรายการ';
+          ctx.fillText(countLabel, rx + 125, ry + 30);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = mRow.monthSum > 0 ? '#0f172a' : '#94a3b8';
+          ctx.font = `bold 18px ${fontSans}`;
+          ctx.fillText(mRow.monthSum > 0 ? formatMoney(mRow.monthSum) : '-', rx + colW - 16, ry + 30);
+          ctx.textAlign = 'left';
+        });
+
+        // 5. รายการบัตรเครดิต & สินเชื่อทั้งหมด
+        const listSectionY = monthlySectionY + monthlyBoxH + 24;
+        const listBoxH = 74 + debtRowsCount * 56;
+        drawRoundRect(ctx, padding, listSectionY, contentW, listBoxH, 18);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `bold 21px ${fontSans}`;
+        ctx.fillText(`รายการบัตรเครดิต & สินเชื่อทั้งหมด (${debts.length} รายการ)`, padding + 24, listSectionY + 40);
+
+        if (debts.length === 0) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = `16px ${fontSans}`;
+          ctx.fillText('- ไม่มีรายการผ่อนชำระในระบบ -', padding + 24, listSectionY + 86);
+        } else {
+          debts.forEach((item, idx) => {
+            const iy = listSectionY + 62 + idx * 56;
+            const startIdx = ymToIndex(item.startMonth);
+            const endIdx = startIdx + item.totalMonths - 1;
+            const isFinished = metrics.currentIdx > endIdx;
+            const isCustom = item.mode === 'custom';
+
+            drawRoundRect(ctx, padding + 24, iy, contentW - 48, 46, 10);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+
+            const tagText = item.type === 'cc' ? 'บัตรเครดิต' : 'สินเชื่อ';
+            drawRoundRect(ctx, padding + 36, iy + 10, 88, 26, 6);
+            ctx.fillStyle = item.type === 'cc' ? '#e0e7ff' : '#fef3c7';
+            ctx.fill();
+            ctx.fillStyle = item.type === 'cc' ? '#3730a3' : '#92400e';
+            ctx.font = `bold 13px ${fontSans}`;
+            ctx.textAlign = 'center';
+            ctx.fillText(tagText, padding + 80, iy + 28);
+            ctx.textAlign = 'left';
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `bold 17px ${fontSans}`;
+            const safeName = truncateCanvasText(ctx, item.name, 330);
+            ctx.fillText(safeName, padding + 138, iy + 29);
+
+            ctx.fillStyle = isFinished ? '#059669' : '#2563eb';
+            ctx.font = `600 15px ${fontSans}`;
+            const endText = isFinished
+              ? `จ่ายครบแล้ว (${item.totalMonths} งวด)`
+              : `หมดงวด: ${indexToThaiMY(endIdx)} (${item.totalMonths} งวด)`;
+            ctx.fillText(endText, padding + 485, iy + 29);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `bold 16px ${fontSans}`;
+            const rightLabel = isCustom
+              ? `รวม ${formatMoney(getTotalItemAmount(item))}`
+              : `${formatMoney(item.monthlyAmount)}/ด.`;
+            ctx.fillText(rightLabel, width - padding - 38, iy + 29);
+            ctx.textAlign = 'left';
+          });
+        }
+
+        // 6. ส่วนท้ายภาพ
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = `14px ${fontSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('สร้างโดยแอปวางแผนผ่อนบัตรเครดิตและสินเชื่อ (Offline Web App)', width / 2, height - 24);
+        ctx.textAlign = 'left';
+
+        canvas.toBlob(function(blob) {
+          if (!blob) {
+            showToast('ไม่สามารถสร้างไฟล์รูปภาพได้', 'error');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `debt-summary-${selectedYear}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`บันทึกรูปภาพสรุปปี ${selectedYear} (PNG) เรียบร้อยแล้ว!`, 'success');
+        }, 'image/png');
+
+      } catch (err) {
+        console.error(err);
+        showToast('เกิดข้อผิดพลาดในการบันทึกรูปภาพ', 'error');
+      }
+    }
+
+    // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บเสร็จ
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+</body>
+</html>
